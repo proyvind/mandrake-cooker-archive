@@ -277,8 +277,13 @@ def build(mailbox, report, out):
             label = dt.date(int(month[:4]),int(month[-2:]),1).strftime("%B") if month != "unknown" else month
             items.append('<li><a href="'+month_file(month)+'">'+e(label)+'</a> <small>'+f'{n:,}'+'</small></li>')
         year_blocks.append('<section><h3>'+e(year)+'</h3><ul class="months">'+''.join(items)+'</ul></section>')
+    progress = ""
+    if info.get("status") == "partial_gmane_snapshot":
+        progress = (f'<p><strong>Partial snapshot.</strong> {info["nntp_article_bodies_verified"]:,} of the '
+                    f'{info["source_inventory_count"]:,} listed Gmane articles have been retrieved. '
+                    f'{info["source_articles_still_needed"]:,} are still pending.</p>')
     home = (f'<h1>Mandrake Cooker mailing list</h1><p>The public development correspondence of Mandrake Linux and Mandriva. '
-            f'This archive contains {len(rows):,} messages and includes the later Cooker list hosted by Zarb.</p>'+search_form+
+            f'This archive contains {len(rows):,} messages and includes the later Cooker list hosted by Zarb.</p>'+progress+search_form+
             '<p><a href="download.html">Download the original messages</a> · <a href="coverage.json">Coverage and checksums</a> · <a href="sitemap.xml">Sitemap</a></p>'
             '<h2>Browse by month</h2>'+''.join(year_blocks))
     (out/"index.html").write_text(shell("Mandrake Cooker mailing list archive", home, canonical="index.html"))
@@ -286,7 +291,7 @@ def build(mailbox, report, out):
         '<p>Search subjects, senders and message text. All words must match.</p><p id="status" aria-live="polite"></p><ol id="results"></ol><button id="more" hidden>Show more results</button>', script=True))
     asset_url = RELEASE.replace("/tag/", "/download/") + "/"
     size = mailbox.stat().st_size / (1024 * 1024)
-    download = (f'<h1>Download the Cooker messages</h1><p>{len(rows):,} messages with their original headers, MIME parts and attachments.</p>'
+    download = (f'<h1>Download the Cooker messages</h1>{progress}<p>{len(rows):,} messages with their original headers, MIME parts and attachments.</p>'
                 f'<ul><li><a href="{asset_url}mandrake-cooker-public.mbox.gz">Complete public mailbox</a> · gzip, {size:,.1f} MiB</li>'
                 f'<li><a href="{asset_url}SHA256SUMS">SHA-256 checksum</a></li><li><a href="coverage.json">Coverage by month and source</a></li></ul>')
     (out/"download.html").write_text(shell("Download the Cooker messages", download, canonical="download.html"))

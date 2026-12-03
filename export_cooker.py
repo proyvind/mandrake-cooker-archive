@@ -1,4 +1,5 @@
 """Build verified public and private mboxrd files from a Cooker NNTP snapshot."""
+import argparse
 import collections
 import contextlib
 import datetime
@@ -122,16 +123,19 @@ def verify_mbox(path, expected, public):
         raise ValueError(f"mbox re-read count {count} != {expected}")
     return count
 
-def main():
+def main(checkpoint=False):
     os.umask(0o077)
     numbers = {int(n) for n in (SOURCES / "gmane-article-numbers.txt").read_text().splitlines()}
     db = sqlite3.connect(f"file:{ROOT / 'articles.sqlite3'}?mode=ro", uri=True)
+    db.execute("BEGIN")
     found = {n for n, in db.execute("SELECT number FROM articles WHERE code=220")}
-    if numbers != found:
+    if (found - numbers) or (numbers != found and not checkpoint):
         raise RuntimeError(f"NNTP articles still needed: {len(numbers-found)} unexpected: {len(found-numbers)}")
-    stage = ROOT / "export-work"
-    public = ROOT / "public-files"
-    local = ROOT / "private-files"
+    base = ROOT / "checkpoint" if checkpoint else ROOT
+    base.mkdir(exist_ok=True)
+    stage = base / "export-work"
+    public = base / "public-files"
+    local = base / "private-files"
     for directory in (stage, public, local):
         directory.mkdir(exist_ok=True)
     blocked = set()
@@ -172,10 +176,13 @@ def main():
             pub_count += 1
             counts[source]["exported"] += 1
             months[dt.strftime("%Y-%m") if dt else "unknown"] += 1
-    verify_mbox(stage/private_name, len(numbers), False)
+    verify_mbox(stage/private_name, len(found), False)
     verify_mbox(stage/PUBLIC_FILENAME, pub_count, True)
     report = {
         "group": GROUP, "snapshot_date": "2026-12-03", "source_inventory_count": len(numbers),
+        "status": "complete_gmane_snapshot" if numbers == found else "partial_gmane_snapshot",
+        "source_articles_still_needed": len(numbers-found),
+        "source_article_numbers_still_needed_range": [min(numbers-found), max(numbers-found)] if numbers-found else [],
         "source_article_number_range": [min(numbers), max(numbers)],
         "not_listed_within_range": (max(numbers)-min(numbers)+1)-len(numbers),
         "nntp_article_bodies_verified": len(found),
@@ -186,7 +193,7 @@ def main():
         "public_mbox_bytes": (stage/PUBLIC_FILENAME).stat().st_size,
         "private_gmane_mbox_sha256": digest(stage/private_name),
         "public_mbox_format": "mboxrd with LF line endings, gzip; original message headers, MIME and body preserved",
-        "coverage": "All articles listed by Gmane on the snapshot date were retrieved. Article number gaps do not establish historical loss. The public mbox excludes archive opt-outs and duplicates. The two supplementary Usenet captures are checked separately."
+        "coverage": "Counts refer to the named Gmane inventory. The status field indicates whether all listed articles were retrieved. Article number gaps do not establish historical loss. The public mbox excludes archive opt-outs and duplicates. The two supplementary Usenet captures are checked separately."
     }
     (stage/"coverage.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (stage/"SHA256SUMS").write_text(f"{report['public_mbox_sha256']}  {PUBLIC_FILENAME}\n")
@@ -197,4 +204,6 @@ def main():
     print("Verified snapshot", len(found), "articles; public", pub_count, "unique posts", flush=True)
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--checkpoint", action="store_true", help="Write a separate, explicitly partial snapshot of the records currently on disk")
+    main(parser.parse_args().checkpoint)
