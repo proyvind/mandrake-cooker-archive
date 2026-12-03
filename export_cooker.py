@@ -94,6 +94,18 @@ def is_group(h):
     groups = [x.strip() for x in str(h.get("Newsgroups", "")).split(",")]
     return GROUP in groups
 
+def has_cooker_delivery(h):
+    # Independent Usenet mirrors also contain NNTP-only and crossposted articles.
+    domains = ("linux-mandrake.com", "mandrakesoft.com", "mandrakelinux.com", "mandrivalinux.org", "mandriva.com", "mandriva.org", "zarb.org")
+    hosts = "|".join(re.escape(domain) for domain in domains)
+    address = re.compile(r"(?<![\w.+-])cooker@(?:(?:ml|lists)\.)?(?:" + hosts + r")(?![\w.-])", re.I)
+    list_id = re.compile(r"<cooker\.(?:(?:ml|lists)\.)?(?:" + hosts + r")>", re.I)
+    if list_id.search(str(h.get("List-Id") or "")):
+        return True
+    fields = ("List-Post", "X-Mailing-List", "Mailing-List", "X-BeenThere", "To", "Cc", "Original-To", "Original-Cc", "X-Original-To")
+    return any(address.search(str(h.get(name) or "")) for name in fields)
+
+
 def date_value(h):
     try:
         dt = parsedate_to_datetime(str(h.get("Date") or ""))
@@ -171,6 +183,9 @@ def main(checkpoint=False):
             if not keys.isdisjoint(seen):
                 counts[source]["duplicate"] += 1
                 continue
+            if source != PRIMARY and not has_cooker_delivery(h):
+                counts[source]["unverified_list_delivery"] += 1
+                continue
             seen.update(keys)
             write_record(pub_out, raw, dt)
             pub_count += 1
@@ -193,7 +208,7 @@ def main(checkpoint=False):
         "public_mbox_bytes": (stage/PUBLIC_FILENAME).stat().st_size,
         "private_gmane_mbox_sha256": digest(stage/private_name),
         "public_mbox_format": "mboxrd with LF line endings, gzip; original message headers, MIME and body preserved",
-        "coverage": "Counts refer to the named Gmane inventory. The status field indicates whether all listed articles were retrieved. Article number gaps do not establish historical loss. The public mbox excludes archive opt-outs and duplicates. The two supplementary Usenet captures are checked separately."
+        "coverage": "Counts refer to the named Gmane inventory. The status field indicates whether all listed articles were retrieved. Article number gaps do not establish historical loss. The public mbox excludes archive opt-outs and duplicates. Additional Usenet-only records require an explicit Cooker delivery header before inclusion."
     }
     (stage/"coverage.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     (stage/"SHA256SUMS").write_text(f"{report['public_mbox_sha256']}  {PUBLIC_FILENAME}\n")
