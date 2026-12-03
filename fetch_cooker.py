@@ -78,7 +78,11 @@ def main():
         except (OSError, EOFError) as e:
             failures += 1
             print(f"Archive connection: {e}. Retrying from committed batch.", flush=True)
-            time.sleep(min(180, 3 * 2 ** min(failures, 6)))
+            if "download quota exceeded" in str(e).lower():
+                print("Gmane download quota reached; next attempt in 30 minutes.", flush=True)
+                time.sleep(1800)
+            else:
+                time.sleep(min(180, 3 * 2 ** min(failures, 6)))
     print("Final NNTP counts", db.execute("SELECT code,count(*) FROM articles GROUP BY code").fetchall(), flush=True)
     db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     db.close()
