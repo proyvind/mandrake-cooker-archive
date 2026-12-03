@@ -17,14 +17,18 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Download the verified site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build the searchable archive from the verified public mailbox
         env:
           GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: '1'
         run: |
-          gh release download 2026-12-03 -p 'cooker-site.tar.gz' -p 'cooker-site.sha256'
-          sha256sum --check cooker-site.sha256
-          mkdir _site
-          tar -xzf cooker-site.tar.gz -C _site
+          gh release download 2026-12-03 -p 'mandrake-cooker-public.mbox.gz' -p 'coverage.json' -p 'SHA256SUMS'
+          sha256sum --check SHA256SUMS
+          python3 build_site.py mandrake-cooker-public.mbox.gz coverage.json _site
+          du --apparent-size -sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
