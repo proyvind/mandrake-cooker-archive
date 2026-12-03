@@ -2,7 +2,7 @@
 
 The public development mailing list for Mandrake Linux, later Mandriva. The Gmane group `gmane.linux.mandrake.cooker.devel` followed the list across changes of address, including the later list hosted by Zarb.
 
-[Search and browse the archive](https://proyvind.github.io/mandrake-cooker-archive/). The [preservation release](https://github.com/proyvind/mandrake-cooker-archive/releases/tag/2026-12-03) contains a gzip-compressed mboxrd mailbox, SHA-256 checksums and a machine-readable coverage report. Message pages have stable links, links to available parent messages and replies, and a date index. Full-text search runs in the reader's browser. The mbox retains the message headers, MIME parts and attachments as received from the source.
+This repository currently contains the archive software. The mailbox and public search index are being prepared. Once released, the mailbox will include the headers, MIME parts and attachments received from the public mailing-list sources. The static archive supports stable message links, parent and reply navigation, month indexes and full-text search.
 
 ## Sources and scope
 
