@@ -217,7 +217,7 @@ def build(mailbox, report, out):
     del refs, doc_by_id, tokens
     print(f"Rendering {len(rows)} pages", flush=True)
     postings = {}
-    links = ["index.html"]
+    links = ["index.html", "download.html"]
     directory_names = {r[0][:2] for r in rows}
     for name in directory_names:
         (out/"m"/name).mkdir(exist_ok=True)
@@ -237,7 +237,7 @@ def build(mailbox, report, out):
             body_html += '<p>In reply to <a href="../../'+url(rows[p][0])+'">'+e(rows[p][2])+'</a></p>'
         body_html += '<pre>'+e(body, quote=False)+'</pre>'
         if files:
-            body_html += '<p>Attachments in the <a href="'+RELEASE+'">original mailbox</a> · '+e(", ".join(files))+'</p>'
+            body_html += '<p>Attachments in the <a href="../../download.html">original mailbox</a> · '+e(", ".join(files))+'</p>'
         if children[i]:
             body_html += '<h2>Replies</h2><ul>' + "".join('<li><a href="../../'+url(rows[c][0])+'">'+e(rows[c][2])+'</a> · '+e(rows[c][3])+'</li>' for c in children[i]) + '</ul>'
         link = url(token)
@@ -279,11 +279,17 @@ def build(mailbox, report, out):
         year_blocks.append('<section><h3>'+e(year)+'</h3><ul class="months">'+''.join(items)+'</ul></section>')
     home = (f'<h1>Mandrake Cooker mailing list</h1><p>The public development correspondence of Mandrake Linux and Mandriva. '
             f'This archive contains {len(rows):,} messages and includes the later Cooker list hosted by Zarb.</p>'+search_form+
-            '<p><a href="'+RELEASE+'">Download the original messages</a> · <a href="coverage.json">Coverage and checksums</a> · <a href="sitemap.xml">Sitemap</a></p>'
+            '<p><a href="download.html">Download the original messages</a> · <a href="coverage.json">Coverage and checksums</a> · <a href="sitemap.xml">Sitemap</a></p>'
             '<h2>Browse by month</h2>'+''.join(year_blocks))
     (out/"index.html").write_text(shell("Mandrake Cooker mailing list archive", home, canonical="index.html"))
     (out/"search.html").write_text(shell("Search the Cooker archive", '<h1>Search the Cooker archive</h1>'+search_form+
         '<p>Search subjects, senders and message text. All words must match.</p><p id="status" aria-live="polite"></p><ol id="results"></ol><button id="more" hidden>Show more results</button>', script=True))
+    asset_url = RELEASE.replace("/tag/", "/download/") + "/"
+    size = mailbox.stat().st_size / (1024 * 1024)
+    download = (f'<h1>Download the Cooker messages</h1><p>{len(rows):,} messages with their original headers, MIME parts and attachments.</p>'
+                f'<ul><li><a href="{asset_url}mandrake-cooker-public.mbox.gz">Complete public mailbox</a> · gzip, {size:,.1f} MiB</li>'
+                f'<li><a href="{asset_url}SHA256SUMS">SHA-256 checksum</a></li><li><a href="coverage.json">Coverage by month and source</a></li></ul>')
+    (out/"download.html").write_text(shell("Download the Cooker messages", download, canonical="download.html"))
     save_sitemaps(out, links)
     (out/"robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: "+SITE+"sitemap.xml\n")
     print("Indexed", len(rows), "messages on", len(links), "crawlable pages.", flush=True)
